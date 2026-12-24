@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "io.github.infinity6901.iris"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "io.github.infinity6901.iris"
