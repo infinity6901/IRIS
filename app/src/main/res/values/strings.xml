@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">IRIS</string>
+    <string name="status_label">Tracking state: %1$s</string>
+    <string name="not_implemented">Early development build. The camera and eye tracking are not implemented yet.</string>
+</resources>
