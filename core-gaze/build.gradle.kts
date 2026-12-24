@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.android.lint)
 }
 
 kotlin {
@@ -9,4 +10,8 @@ kotlin {
 
 dependencies {
     testImplementation(libs.junit)
+}
+
+tasks.test {
+    testLogging { events("passed", "skipped", "failed") }
 }

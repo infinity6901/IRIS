@@ -25,9 +25,9 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - name: Core unit tests
-        run: ./gradlew :core-gaze:test
+        run: ./gradlew :core-gaze:test --rerun
       - name: Android lint
-        run: ./gradlew :app:lintDebug :app:lintRelease
+        run: ./gradlew :core-gaze:lint :app:lintDebug :app:lintRelease
       - name: Build debug and release APKs
         run: ./gradlew :app:assembleDebug :app:assembleRelease
       - name: Check release APK permissions
@@ -87,6 +87,14 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest
+      - name: Check that device tests ran
+        run: |
+          set -euo pipefail
+          results=app/build/outputs/androidTest-results/connected
+          grep -rho '<testcase [^>]*>' "$results" | tee testcases.txt
+          count=$(wc -l < testcases.txt)
+          echo "Device tests run: $count"
+          test "$count" -ge 2
       - uses: actions/upload-artifact@v7
         if: always()
         with:
