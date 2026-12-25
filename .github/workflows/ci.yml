@@ -30,28 +30,26 @@ jobs:
         run: ./gradlew :core-gaze:lint :app:lintDebug :app:lintRelease
       - name: Build debug and release APKs
         run: ./gradlew :app:assembleDebug :app:assembleRelease
-      - name: Check release APK permissions
+      - name: Check APK permissions, telemetry and model
         run: |
           set -euo pipefail
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
-          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          "$aapt2" dump permissions "$apk" | tee permissions.txt
-          if grep -E "android\.permission\.INTERNET|ACCESS_NETWORK_STATE" permissions.txt; then
-            echo "::error::The release APK requests a network permission"
-            exit 1
-          fi
-      - name: Check release APK for telemetry and the model
-        run: |
-          set -euo pipefail
-          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
-          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
-          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
-          grep -i -E "datatransport|firebase" manifest.txt || echo "No telemetry components"
-          if grep -q "CctBackendFactory" manifest.txt; then
-            echo "::error::The release APK registers Google's telemetry upload backend"
-            exit 1
-          fi
-          unzip -l "$apk" | grep face_landmarker.task
+          for variant in debug release; do
+            apk=$(find "app/build/outputs/apk/$variant" -name '*.apk' | head -1)
+            echo "== $variant"
+            "$aapt2" dump permissions "$apk" | tee permissions.txt
+            if grep -E "android\.permission\.INTERNET|ACCESS_NETWORK_STATE" permissions.txt; then
+              echo "::error::The $variant APK requests a network permission"
+              exit 1
+            fi
+            "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
+            if grep -q "CctBackendFactory" manifest.txt; then
+              echo "::error::The $variant APK registers Google's telemetry upload backend"
+              exit 1
+            fi
+            unzip -l "$apk" | grep face_landmarker.task
+            ls -l "$apk"
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: iris-debug-apk
