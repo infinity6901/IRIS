@@ -86,6 +86,7 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back none
           script: ./gradlew :app:connectedDebugAndroidTest
       - name: Check that device tests ran
         run: |
@@ -94,7 +95,7 @@ jobs:
           grep -rho '<testcase [^>]*>' "$results" | tee testcases.txt
           count=$(wc -l < testcases.txt)
           echo "Device tests run: $count"
-          test "$count" -ge 2
+          test "$count" -ge 5
       - uses: actions/upload-artifact@v7
         if: always()
         with:

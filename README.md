@@ -2,9 +2,9 @@
 
 Offline-first Android accessibility utility for hands-free phone control with eye tracking.
 
-**Status: early development.** The camera, eye tracking and accessibility service are not implemented yet. Not a medical device.
+**Status: early development.** The app can start and stop the front camera in a foreground service. Eye tracking and the accessibility service are not implemented yet. Not a medical device.
 
-- `core-gaze/`: pure Kotlin tracking state machine, dispatch gate, directional calibration and dwell logic
+- `core-gaze/`: pure Kotlin tracking state machine, session controller, dispatch gate, directional calibration and dwell logic
 - `app/`: Android app
 - `docs/`: [master plan](docs/IRIS_Master_Project_Plan_v1.2.md) and [v1.3 state machine amendment](docs/IRIS_v1.3_Amendment.md)
 
