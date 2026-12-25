@@ -21,10 +21,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -55,6 +59,13 @@ class MainActivity : ComponentActivity() {
                         CalibrationTargets(directional, app.directional::cancelCalibration)
                         return@Surface
                     }
+                    var reading by rememberSaveable { mutableStateOf(false) }
+                    if (reading && snapshot.state in READING_STATES) {
+                        Reader(directional, snapshot.state) {
+                            ReaderControls(snapshot, app) { reading = false }
+                        }
+                        return@Surface
+                    }
                     Column(
                         modifier = Modifier
                             .safeDrawingPadding()
@@ -74,7 +85,9 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         if (app.directional.hasCalibration && snapshot.state in READING_STATES) {
-                            Reader(directional)
+                            Button(onClick = { reading = true }) {
+                                Text(stringResource(R.string.open_reader))
+                            }
                         }
                         directional.result?.let { CalibrationReport(it) }
                         face?.let { Diagnostics(it) }
@@ -87,6 +100,20 @@ class MainActivity : ComponentActivity() {
 
 private val READING_STATES =
     setOf(TrackingState.TRACKING, TrackingState.PAUSED_USER, TrackingState.PAUSED_CONFIDENCE)
+
+@Composable
+private fun ReaderControls(snapshot: TrackingSnapshot, app: IrisApplication, onClose: () -> Unit) {
+    if (snapshot.state == TrackingState.TRACKING) {
+        Button(onClick = { app.controller.submit(TrackingEvent.UserPause) }) { Text(stringResource(R.string.pause)) }
+    } else {
+        Button(
+            onClick = { app.controller.submit(TrackingEvent.UserResume(fromVisibleActivity = true)) },
+            enabled = snapshot.ready,
+        ) { Text(stringResource(R.string.resume)) }
+    }
+    TextButton(onClick = onClose) { Text(stringResource(R.string.close_reader)) }
+    TextButton(onClick = { app.controller.submit(TrackingEvent.UserStop) }) { Text(stringResource(R.string.stop)) }
+}
 
 private fun MainActivity.hasCamera() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED

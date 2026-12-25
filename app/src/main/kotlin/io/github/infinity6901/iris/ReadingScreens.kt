@@ -2,6 +2,10 @@ package io.github.infinity6901.iris
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -21,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import io.github.infinity6901.iris.core.CalibrationResult
 import io.github.infinity6901.iris.core.Direction
 import io.github.infinity6901.iris.core.DirectionalUi
+import io.github.infinity6901.iris.core.TrackingState
 
 /** Full-screen targets. The dot sits at the centre or near one edge. */
 @Composable
@@ -65,14 +70,24 @@ fun CalibrationReport(result: CalibrationResult) {
     Text(stringResource(R.string.report_center, result.centerOpenness))
 }
 
-/** Page turning by gaze. The text stays in the middle, away from the gaze zones. */
+/**
+ * Full-screen page turning by gaze. The arrows sit at the screen edges, where calibration put
+ * its targets, and the text stays in the middle, away from both.
+ */
 @Composable
-fun Reader(ui: DirectionalUi) {
+fun Reader(ui: DirectionalUi, state: TrackingState, controls: @Composable () -> Unit) {
     val pages = stringArrayResource(R.array.reading_pages)
-    Text(stringResource(R.string.look_up_back))
-    Text(pages[ui.page], style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 48.dp))
-    Text(stringResource(R.string.look_down_next))
-    Text(
-        stringResource(R.string.reader_status, ui.page + 1, pages.size, ui.pageTurns, ui.direction?.name ?: "-"),
-    )
+    Column(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.look_up_back))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { controls() }
+        Text(stringResource(R.string.status_label, state.name))
+        Spacer(Modifier.weight(1f))
+        Text(pages[ui.page], style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.weight(1f))
+        Text(stringResource(R.string.reader_status, ui.page + 1, pages.size, ui.pageTurns, ui.direction?.name ?: "-"))
+        Text(stringResource(R.string.look_down_next))
+    }
 }

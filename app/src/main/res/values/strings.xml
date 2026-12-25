@@ -26,6 +26,8 @@
     <string name="usable">usable</string>
     <string name="too_weak">too weak</string>
     <string name="cancel">Cancel</string>
+    <string name="open_reader">Open reading test</string>
+    <string name="close_reader">Back</string>
     <string name="pause">Pause</string>
     <string name="recalibrate">Recalibrate</string>
     <string name="paused_hint">Paused. Hold your head as you did in calibration, then tap Resume, or look at the middle and then up for 2 seconds.</string>
