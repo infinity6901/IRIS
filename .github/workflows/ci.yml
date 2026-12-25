@@ -97,7 +97,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back none
-          script: ./gradlew :app:connectedDebugAndroidTest
+          script: ./gradlew :app:connectedDebugAndroidTest || { sh .github/scripts/device-failure.sh; exit 1; }
       - name: Check that device tests ran
         run: |
           set -euo pipefail
