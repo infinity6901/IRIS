@@ -22,6 +22,13 @@ class IrisApplication : Application() {
 
     fun countFrame() = frameCount.update { it + 1 }
 
+    private val latestFace = MutableStateFlow<FaceSample?>(null)
+    val face: StateFlow<FaceSample?> = latestFace.asStateFlow()
+
+    fun showFace(sample: FaceSample?) {
+        latestFace.value = sample
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Registered for the whole process: unlock must be seen after the camera service has gone.

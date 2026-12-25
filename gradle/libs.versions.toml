@@ -7,6 +7,8 @@ lifecycle = "2.11.1"
 coroutines = "1.10.2"
 junit = "4.13.2"
 camerax = "1.7.0"
+# 1.x sends usage metrics to Google by default. Check telemetry before upgrading.
+mediapipe = "0.10.35"
 core = "1.20.0"
 androidxTestRules = "1.7.0"
 androidxTestCore = "1.7.0"
@@ -28,6 +30,7 @@ core = { group = "androidx.core", name = "core", version.ref = "core" }
 lifecycle-service = { group = "androidx.lifecycle", name = "lifecycle-service", version.ref = "lifecycle" }
 androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "androidxTestRules" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
+mediapipe-vision = { group = "com.google.mediapipe", name = "tasks-vision", version.ref = "mediapipe" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidxTestRunner" }
 androidx-test-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestJunit" }

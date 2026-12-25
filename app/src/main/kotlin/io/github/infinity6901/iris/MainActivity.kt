@@ -10,11 +10,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,10 +43,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val snapshot by app.controller.snapshot.collectAsStateWithLifecycle()
             val frames by app.frames.collectAsStateWithLifecycle()
+            val face by app.face.collectAsStateWithLifecycle()
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(
-                        modifier = Modifier.safeDrawingPadding().padding(24.dp),
+                        modifier = Modifier
+                            .safeDrawingPadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
@@ -52,6 +58,7 @@ class MainActivity : ComponentActivity() {
                         Text(stringResource(R.string.frames_label, frames))
                         Text(stringResource(R.string.not_implemented))
                         Controls(snapshot, app)
+                        face?.let { Diagnostics(it) }
                     }
                 }
             }

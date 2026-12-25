@@ -2,11 +2,18 @@
 <resources>
     <string name="app_name">IRIS</string>
     <string name="status_label">Tracking state: %1$s</string>
-    <string name="not_implemented">Early development build. The camera runs, but eye tracking is not implemented yet. Frames are never saved.</string>
+    <string name="not_implemented">Early development build. Face and eye diagnostics only. It does not control anything yet. Frames are never saved.</string>
     <string name="frames_label">Camera frames received: %1$d</string>
     <string name="start">Start camera</string>
     <string name="stop">Stop</string>
     <string name="resume">Resume</string>
     <string name="notification_channel">Tracking</string>
     <string name="notification_title">IRIS is using the camera</string>
+    <string name="face_ok">Face tracked</string>
+    <string name="face_none">No face found</string>
+    <string name="face_eyes_closed">Eyes closed</string>
+    <string name="face_turned">Turn your head towards the phone</string>
+    <string name="performance">%1$.1f results per second. Processing %2$d ms median, %3$d ms p95</string>
+    <string name="eye_values">Eye x %1$.3f, y %2$.3f. Openness %3$.2f. Eye distance %4$.3f</string>
+    <string name="head_values">Head yaw %1$.0f°, pitch %2$.0f°, roll %3$.0f°</string>
 </resources>

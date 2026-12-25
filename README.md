@@ -2,7 +2,7 @@
 
 Offline-first Android accessibility utility for hands-free phone control with eye tracking.
 
-**Status: early development.** The app can start and stop the front camera in a foreground service. Eye tracking and the accessibility service are not implemented yet. Not a medical device.
+**Status: early development.** The app runs the front camera in a foreground service and shows face and eye diagnostics. Calibration, the gaze cursor and the accessibility service are not implemented yet. Not a medical device.
 
 - `core-gaze/`: pure Kotlin tracking state machine, session controller, dispatch gate, directional calibration and dwell logic
 - `app/`: Android app
@@ -14,4 +14,8 @@ CI builds every push. The debug APK is attached to each run as `iris-debug-apk`.
 
 Locally, with JDK 17 and the Android SDK: `./gradlew :core-gaze:test :app:assembleDebug`
 
-No license has been chosen yet.
+## Third-party model
+
+The build downloads [MediaPipe Face Landmarker](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker) (`face_landmarker.task`, listed as Apache 2.0) and checks its SHA-256.
+
+No license has been chosen yet for IRIS itself.

@@ -10,9 +10,11 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -45,7 +47,9 @@ class CameraService : LifecycleService() {
     private val signals = CameraSignals()
 
     private var session: Long? = null
+    @Volatile
     private var destroyed = false
+    private var tracker: FaceTracker? = null
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
     private var cameraState: LiveData<CameraState>? = null
@@ -89,9 +93,10 @@ class CameraService : LifecycleService() {
                 val cameras = future.get()
                 val useCase = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .build()
                 useCase.setAnalyzer(analyzerThread) { image ->
-                    image.use { app.countFrame() }
+                    image.use { analyze(id, it) }
                 }
                 provider = cameras
                 analysis = useCase
@@ -115,6 +120,20 @@ class CameraService : LifecycleService() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    /** Runs on the analyzer thread. */
+    private fun analyze(id: Long, image: ImageProxy) {
+        app.countFrame()
+        try {
+            val active = tracker ?: FaceTracker(this) { sample ->
+                main.post { if (!destroyed) app.showFace(sample) }
+            }.also { tracker = it }
+            active.analyze(image)
+        } catch (e: Exception) {
+            Log.e(TAG, "Face tracking failed", e)
+            main.post { app.controller.onCameraEvent(id, TrackingEvent.CameraFailure) }
+        }
+    }
+
     override fun onDestroy() {
         destroyed = true
         observer?.let { cameraState?.removeObserver(it) }
@@ -122,7 +141,9 @@ class CameraService : LifecycleService() {
             it.clearAnalyzer()
             provider?.unbind(it)
         }
+        analyzerThread.execute { tracker?.close() }
         analyzerThread.shutdown()
+        app.showFace(null)
         session?.let(::reportClosed)
         super.onDestroy()
     }
@@ -184,6 +205,7 @@ class CameraService : LifecycleService() {
 
     companion object {
         const val EXTRA_SESSION = "session"
+        private const val TAG = "IrisCamera"
         const val ACTION_STOP = "io.github.infinity6901.iris.STOP"
         private const val CHANNEL = "tracking"
         private const val NOTIFICATION_ID = 1

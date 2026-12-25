@@ -40,6 +40,18 @@ jobs:
             echo "::error::The release APK requests a network permission"
             exit 1
           fi
+      - name: Check release APK for telemetry and the model
+        run: |
+          set -euo pipefail
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          apk=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
+          grep -i -E "datatransport|firebase" manifest.txt || echo "No telemetry components"
+          if grep -q "CctBackendFactory" manifest.txt; then
+            echo "::error::The release APK registers Google's telemetry upload backend"
+            exit 1
+          fi
+          unzip -l "$apk" | grep face_landmarker.task
       - uses: actions/upload-artifact@v7
         with:
           name: iris-debug-apk
@@ -95,7 +107,7 @@ jobs:
           grep -rho '<testcase [^>]*>' "$results" | tee testcases.txt
           count=$(wc -l < testcases.txt)
           echo "Device tests run: $count"
-          test "$count" -ge 5
+          test "$count" -ge 8
       - uses: actions/upload-artifact@v7
         if: always()
         with:

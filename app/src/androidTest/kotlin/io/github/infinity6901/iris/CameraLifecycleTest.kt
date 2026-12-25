@@ -86,6 +86,15 @@ class CameraLifecycleTest {
     }
 
     @Test
+    fun liveFramesGoThroughTheFaceModel() {
+        startCamera()
+        await("model results") { (app.face.value?.perSecond ?: 0f) > 0f }
+        submit(TrackingEvent.UserStop)
+        await("stopped") { state == TrackingState.STOPPED }
+        await("results cleared") { app.face.value == null }
+    }
+
+    @Test
     fun cameraCanBeRestartedRepeatedly() {
         repeat(3) {
             startCamera()
