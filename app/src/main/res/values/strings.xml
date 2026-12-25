@@ -41,4 +41,19 @@
         <item>Page four. Now try looking up to go back one page, then come forward again.</item>
         <item>Page five. This is the end. Note any page that turned when you did not mean it to.</item>
     </string-array>
+    <string name="accessibility_description">IRIS swipes for you when you hold a look up or down, and shows its status on screen. It does not read what is on your screen.</string>
+    <string name="other_apps">Control other apps</string>
+    <string name="other_apps_calibrate">Start the camera and calibrate first. Then tap Stop and return here.</string>
+    <string name="profile_reading">Reading: scroll</string>
+    <string name="profile_manga_left">Pages: next swipes left</string>
+    <string name="profile_manga_right">Pages: next swipes right</string>
+    <string name="look_duration">How long to hold a look</string>
+    <string name="accessibility_why">To swipe in other apps, turn on IRIS in Accessibility settings. If Android says it is restricted, open App info for IRIS, use the menu, and choose Allow restricted settings.</string>
+    <string name="open_accessibility">Open Accessibility settings</string>
+    <string name="other_apps_how">It starts paused. Open your reading app, look at the middle, then up for 2 seconds to resume. Hold a look at the bottom edge for next, the top edge for previous. Stop from the screen button or the notification.</string>
+    <string name="start_other_apps">Start control of other apps</string>
+    <string name="overlay_active">IRIS on %1$s</string>
+    <string name="overlay_paused">Paused. Look up to resume %1$s</string>
+    <string name="overlay_starting">Looking for your face</string>
+    <string name="overlay_open_iris">Stopped camera. Open IRIS</string>
 </resources>

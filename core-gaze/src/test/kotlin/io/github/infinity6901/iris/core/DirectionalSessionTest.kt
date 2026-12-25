@@ -15,7 +15,8 @@ class DirectionalSessionTest {
         override fun stop(session: Long) = Unit
     }
     private val controller = TrackingSessionController(camera)
-    private val session = DirectionalSession(controller, pageCount = 3)
+    private val actions = mutableListOf<Direction>()
+    private val session = DirectionalSession(controller, pageCount = 3) { d, _, _ -> actions += d }
     private var time = 0L
     private val state get() = controller.snapshot.value.state
 
@@ -192,6 +193,42 @@ class DirectionalSessionTest {
         feed(at(Direction.UP), 1_600)
         assertEquals(S.TRACKING, state)
         assertEquals(0, session.ui.value.pageTurns)
+    }
+
+    @Test
+    fun systemControlStartsPausedAndSendsActionsAfterResume() {
+        start()
+        calibrate()
+        controller.submit(TrackingEvent.UserStop)
+        controller.onCameraClosed(camera.session)
+        controller.submit(TrackingEvent.AccessibilityConnected)
+        session.holdNextStart()
+        controller.submit(TrackingEvent.UserStart(ActionTarget.SYSTEM, true, true))
+        controller.onCameraEvent(camera.session, TrackingEvent.CameraAvailable)
+        feed(at(Direction.DOWN), 3_000)
+        assertEquals(S.PAUSED_USER, state)
+        assertTrue(actions.isEmpty())
+        feed(center, 600)
+        feed(at(Direction.UP), 2_600)
+        assertEquals(S.TRACKING, state)
+        feed(center, 600)
+        feed(at(Direction.DOWN), 1_500)
+        assertEquals(listOf(Direction.DOWN), actions)
+        assertEquals(0, session.ui.value.page)
+        controller.submit(TrackingEvent.AccessibilityDisconnected)
+        assertEquals(S.STOPPING, state)
+    }
+
+    @Test
+    fun swipesFollowTheProfile() {
+        val next = Swipe.plan(Direction.DOWN, Profile.READING, 1000, 2000)!!
+        assertEquals(Swipe(500f, 1400f, 500f, 700f), next)
+        val back = Swipe.plan(Direction.UP, Profile.READING, 1000, 2000)!!
+        assertEquals(Swipe(500f, 700f, 500f, 1400f), back)
+        assertTrue(Swipe.plan(Direction.DOWN, Profile.MANGA_NEXT_LEFT, 1000, 2000)!!.let { it.toX < it.fromX })
+        assertTrue(Swipe.plan(Direction.DOWN, Profile.MANGA_NEXT_RIGHT, 1000, 2000)!!.let { it.toX > it.fromX })
+        assertEquals(null, Swipe.plan(Direction.LEFT, Profile.READING, 1000, 2000))
+        assertEquals(null, Swipe.plan(Direction.DOWN, Profile.READING, 0, 2000))
     }
 
     @Test

@@ -1,0 +1,124 @@
+package io.github.infinity6901.iris
+
+import android.Manifest
+import android.app.UiAutomation
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import io.github.infinity6901.iris.core.ActionTarget
+import io.github.infinity6901.iris.core.Direction
+import io.github.infinity6901.iris.core.Profile
+import io.github.infinity6901.iris.core.Swipe
+import io.github.infinity6901.iris.core.TrackingEvent
+import io.github.infinity6901.iris.core.TrackingState
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class AccessibilityControlTest {
+    @get:Rule
+    val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
+
+    private val app = ApplicationProvider.getApplicationContext<IrisApplication>()
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+
+    // By default the test harness switches other accessibility services off.
+    private val automation =
+        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+    private lateinit var activity: ActivityScenario<MainActivity>
+
+    private val state get() = app.controller.snapshot.value.state
+
+    private fun shell(command: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+    }
+
+    private fun await(what: String, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + 30_000
+        while (!condition()) {
+            check(SystemClock.elapsedRealtime() < deadline) { "Timed out waiting for $what; state is $state" }
+            SystemClock.sleep(50)
+        }
+    }
+
+    private fun submit(event: TrackingEvent) = instrumentation.runOnMainSync { app.controller.submit(event) }
+
+    private fun enableService() {
+        val name = "${app.packageName}/${IrisAccessibilityService::class.java.name}"
+        shell("settings put secure enabled_accessibility_services $name")
+        shell("settings put secure accessibility_enabled 1")
+        await("service connected") { app.controller.snapshot.value.accessibilityConnected }
+    }
+
+    private fun disableService() {
+        shell("settings delete secure enabled_accessibility_services")
+        await("service disconnected") { !app.controller.snapshot.value.accessibilityConnected }
+    }
+
+    @Before
+    fun setUp() {
+        activity = ActivityScenario.launch(MainActivity::class.java)
+    }
+
+    @After
+    fun tearDown() {
+        submit(TrackingEvent.UserStop)
+        await("stopped") { state == TrackingState.STOPPED }
+        disableService()
+        activity.close()
+    }
+
+    private fun startSystemControl() {
+        submit(TrackingEvent.UserStart(ActionTarget.SYSTEM, permissionGranted = true, calibrated = false))
+    }
+
+    @Test
+    fun systemControlNeedsTheService() {
+        startSystemControl()
+        assertEquals(TrackingState.STOPPED, state)
+    }
+
+    @Test
+    fun turningTheServiceOffStopsTheCamera() {
+        enableService()
+        startSystemControl()
+        await("camera open") { state == TrackingState.CALIBRATING }
+        disableService()
+        await("stopped") { state == TrackingState.STOPPED }
+        SystemClock.sleep(500)
+        val frames = app.frames.value
+        SystemClock.sleep(1_000)
+        assertEquals(frames, app.frames.value)
+    }
+
+    @Test
+    fun serviceCanCompleteASwipe() {
+        enableService()
+        val done = CountDownLatch(1)
+        var completed = false
+        instrumentation.runOnMainSync {
+            val service = checkNotNull(app.accessibility)
+            val (width, height) = service.screenSize()
+            val swipe = checkNotNull(Swipe.plan(Direction.DOWN, Profile.READING, width, height))
+            assertTrue(
+                service.perform(swipe) {
+                    completed = it
+                    done.countDown()
+                },
+            )
+        }
+        assertTrue(done.await(10, TimeUnit.SECONDS))
+        assertTrue(completed)
+    }
+}

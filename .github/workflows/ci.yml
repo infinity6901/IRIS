@@ -105,7 +105,7 @@ jobs:
           grep -rho '<testcase [^>]*>' "$results" | tee testcases.txt
           count=$(wc -l < testcases.txt)
           echo "Device tests run: $count"
-          test "$count" -ge 9
+          test "$count" -ge 12
       - uses: actions/upload-artifact@v7
         if: always()
         with:

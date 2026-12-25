@@ -8,7 +8,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import io.github.infinity6901.iris.core.Direction
 import io.github.infinity6901.iris.core.DirectionalSession
+import io.github.infinity6901.iris.core.DispatchGate
+import io.github.infinity6901.iris.core.Profile
+import io.github.infinity6901.iris.core.Swipe
 import io.github.infinity6901.iris.core.Observation
 import io.github.infinity6901.iris.core.TrackingEvent
 import io.github.infinity6901.iris.core.TrackingSessionController
@@ -21,7 +25,20 @@ class IrisApplication : Application() {
     val controller by lazy { TrackingSessionController(ServiceCameraHost(this)) }
 
     val directional by lazy {
-        DirectionalSession(controller, resources.getStringArray(R.array.reading_pages).size)
+        DirectionalSession(controller, resources.getStringArray(R.array.reading_pages).size, ::actOnOtherApp)
+    }
+
+    /** Set while the accessibility service is connected. */
+    var accessibility: IrisAccessibilityService? = null
+    var profile = Profile.READING
+    private val gate = DispatchGate()
+
+    private fun actOnOtherApp(direction: Direction, epoch: Long, gazeTimeMs: Long) {
+        val service = accessibility ?: return
+        val (width, height) = service.screenSize()
+        val swipe = Swipe.plan(direction, profile, width, height) ?: return
+        if (!gate.tryAcquire(controller.snapshot.value, epoch, gazeTimeMs, SystemClock.uptimeMillis())) return
+        if (!service.perform(swipe) { gate.release() }) gate.release()
     }
 
     private val frameCount = MutableStateFlow(0L)

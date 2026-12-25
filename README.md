@@ -2,7 +2,7 @@
 
 Offline-first Android accessibility utility for hands-free phone control with eye tracking.
 
-**Status: early development.** The app runs the front camera in a foreground service and shows face and eye diagnostics. It has a five-point directional calibration and an in-app reading test. The gaze cursor and the accessibility service are not implemented yet. Not a medical device.
+**Status: early development.** The app runs the front camera in a foreground service and shows face and eye diagnostics. It has a five-point directional calibration and an in-app reading test. An optional accessibility service can swipe in other apps for reading and paging. The gaze cursor is not implemented yet. Not a medical device.
 
 - `core-gaze/`: pure Kotlin tracking state machine, session controller, dispatch gate, directional calibration and dwell logic
 - `app/`: Android app

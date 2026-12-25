@@ -1,6 +1,7 @@
 package io.github.infinity6901.iris
 
 import android.Manifest
+import android.app.UiAutomation
 import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -46,7 +47,9 @@ class CameraLifecycleTest {
     private fun submit(event: TrackingEvent) = instrumentation.runOnMainSync { app.controller.submit(event) }
 
     private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation
+            .getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+            .executeShellCommand(command))
             .use { it.readBytes() }
     }
 

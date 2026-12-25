@@ -29,6 +29,8 @@ data class DirectionalUi(
 class DirectionalSession(
     private val controller: TrackingSessionController,
     private val pageCount: Int,
+    /** Receives looks meant for another app, with the epoch and time of the gaze behind them. */
+    private val onSystemAction: (Direction, Long, Long) -> Unit = { _, _, _ -> },
 ) {
     private val mutableUi = MutableStateFlow(DirectionalUi())
     val ui: StateFlow<DirectionalUi> = mutableUi.asStateFlow()
@@ -44,10 +46,21 @@ class DirectionalSession(
     private var smoothed: GazeFeature? = null
     private var smoothedAt = 0L
     private var active: Direction? = null
-    private val pageDwell = DwellDetector(dwellMs = 700, cooldownMs = 1_200)
+    private var pageDwell = DwellDetector(dwellMs = 700, cooldownMs = 1_200)
+    private var holdNextStart = false
     private val resumeDwell = DwellDetector(dwellMs = 2_000)
 
     val hasCalibration: Boolean get() = calibration != null
+
+    /** Sets how long a look must be held before it acts. */
+    fun setDwell(millis: Long) {
+        pageDwell = DwellDetector(dwellMs = millis, cooldownMs = 1_200)
+    }
+
+    /** Pauses as soon as the next session reaches tracking, so it never starts in control. */
+    fun holdNextStart() {
+        holdNextStart = true
+    }
 
     fun beginCalibration(mode: ControlMode) {
         if (controller.snapshot.value.state != State.CALIBRATING) return
@@ -79,6 +92,11 @@ class DirectionalSession(
         }
         val fitted = calibration ?: return
         watchQuality(o)
+        if (holdNextStart && controller.snapshot.value.state == State.TRACKING) {
+            holdNextStart = false
+            controller.submit(Event.UserPause)
+            return
+        }
         steer(fitted, o)
     }
 
@@ -140,7 +158,13 @@ class DirectionalSession(
         active = fitted.classify(smooth(gaze, o.timeMs), active)
         mutableUi.value = mutableUi.value.copy(direction = active)
         when (snapshot.state) {
-            State.TRACKING -> pageDwell.onSample(active, o.timeMs)?.let(::turnPage)
+            State.TRACKING -> pageDwell.onSample(active, o.timeMs)?.let {
+                if (snapshot.target == ActionTarget.SYSTEM) {
+                    onSystemAction(it, epoch, o.timeMs)
+                } else {
+                    turnPage(it)
+                }
+            }
             // Looking up for two seconds is the only gaze action that resumes.
             State.PAUSED_USER, State.PAUSED_CONFIDENCE ->
                 if (resumeDwell.onSample(active, o.timeMs) == Direction.UP) {

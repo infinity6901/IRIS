@@ -89,7 +89,15 @@ class MainActivity : ComponentActivity() {
                                 Text(stringResource(R.string.calibrate_head))
                             }
                         }
-                        if (app.directional.hasCalibration && snapshot.state in READING_STATES) {
+                        if (snapshot.state == TrackingState.STOPPED) {
+                            OtherApps(app, snapshot) {
+                                app.directional.holdNextStart()
+                                startTracking(app, ActionTarget.SYSTEM)
+                            }
+                        }
+                        if (app.directional.hasCalibration && snapshot.state in READING_STATES &&
+                            snapshot.target == ActionTarget.IN_APP
+                        ) {
                             Button(onClick = { reading = true }) {
                                 Text(stringResource(R.string.open_reader))
                             }
@@ -123,9 +131,9 @@ private fun ReaderControls(snapshot: TrackingSnapshot, app: IrisApplication, onC
 private fun MainActivity.hasCamera() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
-private fun MainActivity.startTracking(app: IrisApplication) {
+private fun MainActivity.startTracking(app: IrisApplication, target: ActionTarget = ActionTarget.IN_APP) {
     app.controller.submit(
-        TrackingEvent.UserStart(ActionTarget.IN_APP, permissionGranted = hasCamera(), calibrated = app.directional.hasCalibration),
+        TrackingEvent.UserStart(target, permissionGranted = hasCamera(), calibrated = app.directional.hasCalibration),
     )
 }
 

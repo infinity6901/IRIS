@@ -79,6 +79,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coroutines.core)
+    implementation(libs.coroutines.android)
     implementation(libs.core)
     implementation(libs.lifecycle.service)
     implementation(libs.camera.camera2)
