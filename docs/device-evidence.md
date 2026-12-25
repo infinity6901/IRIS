@@ -12,3 +12,10 @@ The user report was a single overall statement. Camera preemption and permission
 ## 2026-12-25: minimum SDK raised to 28
 
 MediaPipe `tasks-vision` 0.10.35 failed to load on the API 26 x86_64 emulator: `cannot locate symbol "aligned_alloc"`. Android provides that symbol from API 28. ARM libraries were not tested on API 26.
+
+## 2026-12-25: face diagnostics on OnePlus Nord 3 (user screenshots)
+
+- 21 to 30 results per second. Processing median 41 to 76 ms, p95 74 to 187 ms. This excludes camera acquisition.
+- Landmarks drew a face. Closed eyes (openness 0.10) and large head turns or tilts were reported as such.
+- With the head turned 57 degrees the eye values were meaningless and were rejected.
+- Not yet measured: how far the eye values move when only the eyes move.

@@ -6,7 +6,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import io.github.infinity6901.iris.core.DirectionalSession
+import io.github.infinity6901.iris.core.Observation
 import io.github.infinity6901.iris.core.TrackingEvent
 import io.github.infinity6901.iris.core.TrackingSessionController
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +19,10 @@ import kotlinx.coroutines.flow.update
 
 class IrisApplication : Application() {
     val controller by lazy { TrackingSessionController(ServiceCameraHost(this)) }
+
+    val directional by lazy {
+        DirectionalSession(controller, resources.getStringArray(R.array.reading_pages).size)
+    }
 
     private val frameCount = MutableStateFlow(0L)
     val frames: StateFlow<Long> = frameCount.asStateFlow()
@@ -27,6 +34,18 @@ class IrisApplication : Application() {
 
     fun showFace(sample: FaceSample?) {
         latestFace.value = sample
+        sample?.let {
+            directional.onObservation(
+                Observation(
+                    quality = it.quality,
+                    gaze = it.features?.gaze,
+                    pose = it.pose,
+                    eyeDistance = it.features?.eyeDistance ?: 0f,
+                    openness = it.features?.openness ?: 0f,
+                    timeMs = SystemClock.uptimeMillis(),
+                ),
+            )
+        }
     }
 
     override fun onCreate() {

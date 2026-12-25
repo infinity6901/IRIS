@@ -16,4 +16,27 @@
     <string name="performance">%1$.1f results per second. Processing %2$d ms median, %3$d ms p95</string>
     <string name="eye_values">Eye x %1$.3f, y %2$.3f. Openness %3$.2f. Eye distance %4$.3f</string>
     <string name="head_values">Head yaw %1$.0f°, pitch %2$.0f°, roll %3$.0f°</string>
+    <string name="begin_calibration">Begin calibration</string>
+    <string name="calibration_hint">Keep your head still.\nMove only your eyes to the dot.</string>
+    <string name="calibration_timeout">Calibration timed out. Check that your face is tracked, then try again.</string>
+    <string name="calibration_ok">Calibration worked</string>
+    <string name="calibration_weak">Eye movement was too small to tell apart. Try again.</string>
+    <string name="report_line">%1$s: moved %2$.3f, noise %3$.3f, openness %4$.2f (%5$s)</string>
+    <string name="report_center">Centre openness %1$.2f</string>
+    <string name="usable">usable</string>
+    <string name="too_weak">too weak</string>
+    <string name="cancel">Cancel</string>
+    <string name="pause">Pause</string>
+    <string name="recalibrate">Recalibrate</string>
+    <string name="paused_hint">Paused. Hold your head as you did in calibration, then tap Resume, or look at the middle and then up for 2 seconds.</string>
+    <string name="look_up_back">▲ Look up to go back</string>
+    <string name="look_down_next">▼ Look down for the next page</string>
+    <string name="reader_status">Page %1$d of %2$d. Turns: %3$d. Looking: %4$s</string>
+    <string-array name="reading_pages">
+        <item>Page one. Read this slowly, the way you normally would. The page should stay still while you read.</item>
+        <item>Page two. When you finish, look down at the arrow below and hold your eyes there for a moment.</item>
+        <item>Page three. Look back at the middle before the next turn. One look should turn only one page.</item>
+        <item>Page four. Now try looking up to go back one page, then come forward again.</item>
+        <item>Page five. This is the end. Note any page that turned when you did not mean it to.</item>
+    </string-array>
 </resources>

@@ -26,6 +26,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -44,8 +45,16 @@ class MainActivity : ComponentActivity() {
             val snapshot by app.controller.snapshot.collectAsStateWithLifecycle()
             val frames by app.frames.collectAsStateWithLifecycle()
             val face by app.face.collectAsStateWithLifecycle()
+            val directional by app.directional.ui.collectAsStateWithLifecycle()
+            // A screen timeout would lock the phone and close the camera mid-test.
+            LocalView.current.keepScreenOn = snapshot.state != TrackingState.STOPPED &&
+                snapshot.state != TrackingState.RESUME_REQUIRED
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
+                    if (snapshot.state == TrackingState.CALIBRATING && directional.collecting) {
+                        CalibrationTargets(directional, app.directional::cancelCalibration)
+                        return@Surface
+                    }
                     Column(
                         modifier = Modifier
                             .safeDrawingPadding()
@@ -58,6 +67,16 @@ class MainActivity : ComponentActivity() {
                         Text(stringResource(R.string.frames_label, frames))
                         Text(stringResource(R.string.not_implemented))
                         Controls(snapshot, app)
+                        if (snapshot.state == TrackingState.CALIBRATING) {
+                            if (directional.timedOut) Text(stringResource(R.string.calibration_timeout))
+                            Button(onClick = app.directional::beginCalibration) {
+                                Text(stringResource(R.string.begin_calibration))
+                            }
+                        }
+                        if (app.directional.hasCalibration && snapshot.state in READING_STATES) {
+                            Reader(directional)
+                        }
+                        directional.result?.let { CalibrationReport(it) }
                         face?.let { Diagnostics(it) }
                     }
                 }
@@ -66,12 +85,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val READING_STATES =
+    setOf(TrackingState.TRACKING, TrackingState.PAUSED_USER, TrackingState.PAUSED_CONFIDENCE)
+
 private fun MainActivity.hasCamera() =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 private fun MainActivity.startTracking(app: IrisApplication) {
     app.controller.submit(
-        TrackingEvent.UserStart(ActionTarget.IN_APP, permissionGranted = hasCamera(), calibrated = false),
+        TrackingEvent.UserStart(ActionTarget.IN_APP, permissionGranted = hasCamera(), calibrated = app.directional.hasCalibration),
     )
 }
 
@@ -100,6 +122,23 @@ private fun MainActivity.Controls(snapshot: TrackingSnapshot, app: IrisApplicati
                 Button(onClick = { app.controller.submit(TrackingEvent.UserResume(fromVisibleActivity = true)) }) {
                     Text(stringResource(R.string.resume))
                 }
+            }
+            if (snapshot.state == TrackingState.PAUSED_USER || snapshot.state == TrackingState.PAUSED_CONFIDENCE) {
+                Text(stringResource(R.string.paused_hint))
+                Button(
+                    onClick = { app.controller.submit(TrackingEvent.UserResume(fromVisibleActivity = true)) },
+                    enabled = snapshot.ready,
+                ) { Text(stringResource(R.string.resume)) }
+            }
+            if (snapshot.state == TrackingState.TRACKING) {
+                Button(onClick = { app.controller.submit(TrackingEvent.UserPause) }) {
+                    Text(stringResource(R.string.pause))
+                }
+            }
+            if (snapshot.state in READING_STATES) {
+                Button(onClick = {
+                    app.controller.submit(TrackingEvent.CalibrationRequested(fromVisibleActivity = true))
+                }) { Text(stringResource(R.string.recalibrate)) }
             }
             Button(onClick = { app.controller.submit(TrackingEvent.UserStop) }) {
                 Text(stringResource(R.string.stop))
