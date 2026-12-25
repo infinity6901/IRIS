@@ -2,18 +2,21 @@ package io.github.infinity6901.iris.core
 
 /**
  * Fires once after a zone is held for [dwellMs]. The gaze must return to neutral before
- * anything fires again, and [cooldownMs] must have passed.
+ * anything fires again, and [cooldownMs] must have passed. Neutral readings no longer than
+ * [dropoutMs] after the zone was last seen are treated as jitter.
  */
 class DwellDetector(
     private val dwellMs: Long = 700,
     private val cooldownMs: Long = 600,
     private val maxSampleGapMs: Long = 200,
+    private val dropoutMs: Long = 150,
 ) {
     private var zone: Direction? = null
     private var since = 0L
     private var last: Long? = null
     private var firedAt: Long? = null
     private var armed = false
+    private var seen = 0L
 
     fun onSample(direction: Direction?, timeMs: Long): Direction? {
         val previous = last
@@ -23,6 +26,7 @@ class DwellDetector(
             armed = false
         }
         if (direction == null) {
+            if (zone != null && timeMs - seen <= dropoutMs) return null
             zone = null
             armed = true
             return null
@@ -31,12 +35,17 @@ class DwellDetector(
             zone = direction
             since = timeMs
         }
+        seen = timeMs
         val cooled = firedAt?.let { timeMs - it >= cooldownMs } ?: true
         if (!armed || !cooled || timeMs - since < dwellMs) return null
         armed = false
         firedAt = timeMs
         return direction
     }
+
+    /** How far the current look is towards firing, from 0 to 1. */
+    fun progress(timeMs: Long): Float =
+        if (zone == null || !armed) 0f else ((timeMs - since).toFloat() / dwellMs).coerceIn(0f, 1f)
 
     /** Call whenever the tracking epoch changes. */
     fun reset() {

@@ -61,8 +61,20 @@ class LogicTest {
         val dwell = DwellDetector()
         dwell.hold(null, 0, 100)
         assertEquals(listOf(Direction.DOWN), dwell.hold(Direction.DOWN, 200, 3_000))
-        dwell.hold(null, 3_100, 3_100)
-        assertEquals(listOf(Direction.DOWN), dwell.hold(Direction.DOWN, 3_200, 4_500))
+        dwell.hold(null, 3_100, 3_300)
+        assertEquals(listOf(Direction.DOWN), dwell.hold(Direction.DOWN, 3_400, 4_500))
+    }
+
+    @Test
+    fun briefDropoutNeitherCancelsNorRearms() {
+        val dwell = DwellDetector()
+        dwell.hold(null, 0, 100)
+        dwell.hold(Direction.DOWN, 200, 500)
+        assertEquals(0.43f, dwell.progress(500), 0.01f)
+        dwell.hold(null, 600, 600)
+        assertEquals(listOf(Direction.DOWN), dwell.hold(Direction.DOWN, 700, 1_000))
+        dwell.hold(null, 1_100, 1_100)
+        assertTrue(dwell.hold(Direction.DOWN, 1_200, 4_000).isEmpty())
     }
 
     @Test

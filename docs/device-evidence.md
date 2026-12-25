@@ -33,3 +33,10 @@ None passed, over two eye and two head attempts. Head movement was large (up abo
 - Iris x moved -0.0041 to -0.0044 eye widths per degree of head yaw (four estimates from the head run). Yaw correction added.
 - Eye movements relative to each round's middle agreed between rounds; the middle shifted with about 1 degree of head turn. Classification changed to nearest calibrated point. Both changes pass this recorded run, which was used to choose them, so they still need a fresh run.
 - Head run failed: down was barely moved in round 1 (0.7 degrees) and the neutral pitch shifted about 4.5 degrees between rounds.
+
+## 2026-12-25: fresh eye run on OnePlus Nord 3 after the yaw correction
+
+- Calibration passed: iris and blendshape both 100 percent for middle and all four directions.
+- Reading test, user report: no unintentional page turns, a few intended turns missed. Counts and duration not recorded.
+- One session only, so repeatability across sessions is not yet shown.
+- Head run failed again (down 0 percent, middle 50 percent).

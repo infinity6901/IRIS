@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -98,12 +99,20 @@ fun Reader(ui: DirectionalUi, state: TrackingState, controls: @Composable () -> 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.look_up_back))
+        LookProgress(ui, Direction.UP)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { controls() }
         Text(stringResource(R.string.status_label, state.name))
         Spacer(Modifier.weight(1f))
         Text(pages[ui.page], style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.weight(1f))
         Text(stringResource(R.string.reader_status, ui.page + 1, pages.size, ui.pageTurns, ui.direction?.name ?: "-"))
+        LookProgress(ui, Direction.DOWN)
         Text(stringResource(R.string.look_down_next))
     }
+}
+
+/** Fills while a look towards [direction] is being held. */
+@Composable
+private fun LookProgress(ui: DirectionalUi, direction: Direction) {
+    LinearProgressIndicator(progress = { if (ui.direction == direction) ui.dwell else 0f })
 }

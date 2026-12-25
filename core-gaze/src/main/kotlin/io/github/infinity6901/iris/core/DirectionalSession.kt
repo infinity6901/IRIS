@@ -16,6 +16,8 @@ data class DirectionalUi(
     val result: CalibrationResult? = null,
     val timedOut: Boolean = false,
     val direction: Direction? = null,
+    /** Progress of the current look towards a page turn or resume. */
+    val dwell: Float = 0f,
     val page: Int = 0,
     val pageTurns: Int = 0,
 )
@@ -42,7 +44,7 @@ class DirectionalSession(
     private var smoothed: GazeFeature? = null
     private var smoothedAt = 0L
     private var active: Direction? = null
-    private val pageDwell = DwellDetector(dwellMs = 800, cooldownMs = 1_200)
+    private val pageDwell = DwellDetector(dwellMs = 700, cooldownMs = 1_200)
     private val resumeDwell = DwellDetector(dwellMs = 2_000)
 
     val hasCalibration: Boolean get() = calibration != null
@@ -132,7 +134,7 @@ class DirectionalSession(
         if (snapshot.epoch != epoch) return
         val gaze = signal.read(o)
         if (gaze == null || o.quality != FaceQuality.OK || envelope?.contains(o) != true) {
-            mutableUi.value = mutableUi.value.copy(direction = null, progress = 0f)
+            mutableUi.value = mutableUi.value.copy(direction = null, dwell = 0f)
             return
         }
         active = fitted.classify(smooth(gaze, o.timeMs), active)
@@ -146,6 +148,8 @@ class DirectionalSession(
                 }
             else -> Unit
         }
+        val detector = if (snapshot.state == State.TRACKING) pageDwell else resumeDwell
+        mutableUi.value = mutableUi.value.copy(dwell = detector.progress(o.timeMs))
     }
 
     private fun turnPage(direction: Direction) {
@@ -183,7 +187,7 @@ class DirectionalSession(
         active = null
         pageDwell.reset()
         resumeDwell.reset()
-        mutableUi.value = mutableUi.value.copy(direction = null)
+        mutableUi.value = mutableUi.value.copy(direction = null, dwell = 0f)
     }
 
     private companion object {
