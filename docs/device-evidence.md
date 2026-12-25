@@ -27,3 +27,9 @@ Movement from centre in eye widths: up 0.028, down 0.013, left 0.006, right 0.02
 ## 2026-12-25: two-round calibration on OnePlus Nord 3 (user screenshots)
 
 None passed, over two eye and two head attempts. Head movement was large (up about 12 degrees) but cross-round accuracy was 0 to 55 percent for most directions, so the rounds disagreed or the check is too strict. Iris up and right reached 100 percent in one run; down was weak in every method. Cause not yet established.
+
+## 2026-12-25: calibration numbers from OnePlus Nord 3
+
+- Iris x moved -0.0041 to -0.0044 eye widths per degree of head yaw (four estimates from the head run). Yaw correction added.
+- Eye movements relative to each round's middle agreed between rounds; the middle shifted with about 1 degree of head turn. Classification changed to nearest calibrated point. Both changes pass this recorded run, which was used to choose them, so they still need a fresh run.
+- Head run failed: down was barely moved in round 1 (0.7 degrees) and the neutral pitch shifted about 4.5 degrees between rounds.

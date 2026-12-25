@@ -27,9 +27,15 @@ enum class Signal(val mode: ControlMode) {
     ;
 
     fun read(o: Observation): GazeFeature? = when (this) {
-        IRIS -> o.gaze
+        // The eyes counter-rotate when the head turns, so add the head's share back.
+        IRIS -> o.gaze?.let { gaze -> o.pose?.let { GazeFeature(gaze.x + IRIS_PER_YAW_DEGREE * it.yaw, gaze.y) } }
         BLENDSHAPE -> o.look
         HEAD -> o.pose?.let { GazeFeature(it.yaw / 30f, it.pitch / 30f) }
+    }
+
+    private companion object {
+        /** Eye widths per degree, measured on one person and one phone. */
+        const val IRIS_PER_YAW_DEGREE = 0.0043f
     }
 }
 
@@ -192,7 +198,7 @@ class CalibrationCollector(
                 val tested = samples(expected, rounds)
                 total += tested.size
                 if (model != null) {
-                    correct += tested.count { model.classify(signal.read(it)!!, enter = ENTER) == expected }
+                    correct += tested.count { model.classify(signal.read(it)!!) == expected }
                 }
             }
             return correct.toFloat() / total
@@ -207,6 +213,5 @@ class CalibrationCollector(
 
     companion object {
         const val ROUNDS = 2
-        const val ENTER = 0.7f
     }
 }

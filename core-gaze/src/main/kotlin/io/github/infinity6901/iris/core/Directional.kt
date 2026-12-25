@@ -12,22 +12,16 @@ class DirectionalCalibration private constructor(
     private val targets: Map<Direction, GazeFeature>,
 ) {
     /**
-     * Returns the direction looked at, or null for neutral. [active] keeps its zone until
-     * the gaze falls below [exit], which is lower than [enter].
+     * Returns the direction looked at, or null for neutral. A direction is entered when its
+     * calibrated point is nearer than the centre and every other direction. [active] then keeps
+     * its zone until the gaze falls back below [exit] of the way there.
      */
-    fun classify(
-        sample: GazeFeature,
-        active: Direction? = null,
-        enter: Float = 0.6f,
-        exit: Float = 0.4f,
-    ): Direction? {
+    fun classify(sample: GazeFeature, active: Direction? = null, exit: Float = 0.35f): Direction? {
         if (!sample.x.isFinite() || !sample.y.isFinite()) return null
-        if (active != null && progress(sample, active) >= exit) return active
-        return targets.keys
-            .map { it to progress(sample, it) }
-            .filter { it.second >= enter }
-            .maxByOrNull { it.second }
-            ?.first
+        if (active != null && active in targets && progress(sample, active) >= exit) return active
+        fun distance(point: GazeFeature) = hypot(sample.x - point.x, sample.y - point.y)
+        val nearest = targets.entries.minByOrNull { distance(it.value) } ?: return null
+        return if (distance(nearest.value) < distance(center)) nearest.key else null
     }
 
     /** Position along the centre-to-target line: 0 is the centre, 1 is the target. */

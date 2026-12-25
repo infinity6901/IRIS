@@ -135,7 +135,7 @@ class DirectionalSession(
             mutableUi.value = mutableUi.value.copy(direction = null, progress = 0f)
             return
         }
-        active = fitted.classify(smooth(gaze, o.timeMs), active, enter = CalibrationCollector.ENTER, exit = 0.5f)
+        active = fitted.classify(smooth(gaze, o.timeMs), active)
         mutableUi.value = mutableUi.value.copy(direction = active)
         when (snapshot.state) {
             State.TRACKING -> pageDwell.onSample(active, o.timeMs)?.let(::turnPage)
