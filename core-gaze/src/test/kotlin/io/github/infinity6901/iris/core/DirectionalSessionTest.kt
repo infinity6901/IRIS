@@ -83,6 +83,9 @@ class DirectionalSessionTest {
         val result = session.ui.value.result!!
         assertEquals(listOf(Signal.IRIS, Signal.BLENDSHAPE), result.reports.map { it.signal })
         assertTrue(result.reports.all { it.usable })
+        val lines = result.numbers.lines()
+        assertEquals(12, lines.size)
+        assertTrue(lines[3].startsWith("1 UP 0.000/0.000 -0.100/0.000"))
     }
 
     @Test

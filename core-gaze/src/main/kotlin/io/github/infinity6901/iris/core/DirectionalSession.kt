@@ -12,6 +12,7 @@ data class DirectionalUi(
     val mode: ControlMode = ControlMode.EYES,
     val target: Direction? = null,
     val progress: Float = 0f,
+    val recording: Boolean = false,
     val result: CalibrationResult? = null,
     val timedOut: Boolean = false,
     val direction: Direction? = null,
@@ -98,7 +99,9 @@ class DirectionalSession(
                 collector = null
                 mutableUi.value = mutableUi.value.copy(collecting = false, timedOut = true)
             }
-            else -> mutableUi.value = mutableUi.value.copy(target = current.target, progress = current.progress)
+            else -> mutableUi.value = mutableUi.value.copy(
+                target = current.target, progress = current.progress, recording = current.recording,
+            )
         }
     }
 

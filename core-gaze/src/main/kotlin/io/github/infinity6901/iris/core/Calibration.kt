@@ -1,6 +1,8 @@
 package io.github.infinity6901.iris.core
 
+import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /** One face result, reduced to what calibration and control need. */
 data class Observation(
@@ -73,12 +75,14 @@ data class CalibrationResult(
     val signal: Signal?,
     val envelope: Envelope,
     val reports: List<SignalReport>,
+    /** One line of averages per dot, to diagnose a calibration. Numbers only, no images. */
+    val numbers: String,
 )
 
 /** Shows the centre and four directions twice. A null target is the centre. */
 class CalibrationCollector(
     val mode: ControlMode,
-    private val settleMs: Long = 1_200,
+    private val settleMs: Long = 2_000,
     private val samplesNeeded: Int = 20,
     private val timeoutMs: Long = 12_000,
 ) {
@@ -92,6 +96,9 @@ class CalibrationCollector(
     val done: Boolean get() = index == targets.size
     val target: Direction? get() = targets.getOrNull(index)
     val step: Int get() = index
+
+    /** True while samples for the current dot are being recorded. */
+    val recording: Boolean get() = !done && collected[index].isNotEmpty()
     val progress: Float get() = if (done) 1f else collected[index].size.toFloat() / samplesNeeded
 
     fun add(o: Observation) {
@@ -126,7 +133,28 @@ class CalibrationCollector(
             eyeDistance = center.map { it.eyeDistance }.average().toFloat(),
             checkPose = mode == ControlMode.EYES,
         )
-        return CalibrationResult(calibration, best?.signal?.takeIf { calibration != null }, envelope, reports)
+        return CalibrationResult(calibration, best?.signal?.takeIf { calibration != null }, envelope, reports, numbers(reports))
+    }
+
+    private fun numbers(reports: List<SignalReport>): String {
+        fun stats(values: List<Float>): String {
+            val average = values.average()
+            val spread = sqrt(values.map { (it - average) * (it - average) }.average())
+            return String.format(Locale.ROOT, "%.3f/%.3f", average, spread)
+        }
+        val header = "IRIS $mode " + reports.joinToString(" ") {
+            "${it.signal}:" + (listOf(it.centerAccuracy) + it.directions.map { d -> d.accuracy })
+                .joinToString(",") { share -> (share * 100).toInt().toString() }
+        }
+        val rows = targets.indices.map { i ->
+            val s = collected[i]
+            val values = listOf(
+                s.map { it.gaze!!.x }, s.map { it.gaze!!.y }, s.map { it.look!!.x }, s.map { it.look!!.y },
+                s.map { it.pose!!.yaw }, s.map { it.pose!!.pitch }, s.map { it.openness }, s.map { it.eyeDistance },
+            )
+            "${i / (targets.size / ROUNDS) + 1} ${targets[i]?.name ?: "MID"} " + values.joinToString(" ", transform = ::stats)
+        }
+        return (listOf(header, "round dot ix iy bx by yaw pitch open dist (mean/sd)") + rows).joinToString("\n")
     }
 
     private fun samples(target: Direction?, rounds: IntRange): List<Observation> =

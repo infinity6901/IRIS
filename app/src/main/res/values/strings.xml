@@ -18,13 +18,14 @@
     <string name="head_values">Head yaw %1$.0f°, pitch %2$.0f°, roll %3$.0f°</string>
     <string name="calibrate_eyes">Calibrate with eyes</string>
     <string name="calibrate_head">Calibrate with head</string>
-    <string name="calibration_how">A red dot will appear in the middle and at each edge, twice. With eyes, keep your head still and look at the dot. With head, turn or tilt your head a little towards the dot.</string>
+    <string name="calibration_how">A red dot will appear in the middle and at each edge, twice. Move to each dot while it is hollow and hold still once it turns solid. With eyes, keep your head still and look at the dot. With head, turn or tilt your head a little towards the dot.</string>
     <string name="calibration_timeout">Calibration timed out. Check that your face is tracked, then try again.</string>
     <string name="calibration_ok">Calibration worked, using %1$s</string>
     <string name="calibration_weak">Up and down could not be told apart reliably. Try again, or use the other method.</string>
     <string name="report_signal">%1$s. Middle %2$d%% correct</string>
     <string name="report_line">%1$s %2$d%% correct, moved x %3$.3f, y %4$.3f</string>
     <string name="cancel">Cancel</string>
+    <string name="copy_numbers">Copy numbers</string>
     <string name="open_reader">Open reading test</string>
     <string name="close_reader">Back</string>
     <string name="pause">Pause</string>
