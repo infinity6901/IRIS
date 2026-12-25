@@ -129,9 +129,16 @@ class CameraService : LifecycleService() {
             }.also { tracker = it }
             active.analyze(image)
         } catch (e: Exception) {
-            Log.e(TAG, "Face tracking failed", e)
-            main.post { app.controller.onCameraEvent(id, TrackingEvent.CameraFailure) }
+            trackingFailed(id, e)
+        } catch (e: LinkageError) {
+            // The native library did not load on this device.
+            trackingFailed(id, e)
         }
+    }
+
+    private fun trackingFailed(id: Long, cause: Throwable) {
+        Log.e(TAG, "Face tracking failed", cause)
+        main.post { app.controller.onCameraEvent(id, TrackingEvent.CameraFailure) }
     }
 
     override fun onDestroy() {

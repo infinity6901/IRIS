@@ -14,7 +14,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.infinity6901.iris"
-        minSdk = 26
+        // MediaPipe's native library needs API 28 (aligned_alloc).
+        minSdk = 28
         targetSdk = 36
         versionCode = 1
         versionName = "0.0.1"
