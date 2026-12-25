@@ -23,7 +23,7 @@ class DirectionalCalibration private constructor(
     ): Direction? {
         if (!sample.x.isFinite() || !sample.y.isFinite()) return null
         if (active != null && progress(sample, active) >= exit) return active
-        return Direction.entries
+        return targets.keys
             .map { it to progress(sample, it) }
             .filter { it.second >= enter }
             .maxByOrNull { it.second }
@@ -39,14 +39,18 @@ class DirectionalCalibration private constructor(
     }
 
     companion object {
-        /** Returns null if samples are missing or a direction is too close to the centre. */
+        /**
+         * [targets] may leave out left or right. Returns null if up or down is missing, samples
+         * are missing, or a target is too close to the centre.
+         */
         fun fit(
             center: List<GazeFeature>,
             targets: Map<Direction, List<GazeFeature>>,
-            minSeparation: Float = 0.05f,
+            minSeparation: Float = 1e-4f,
         ): DirectionalCalibration? {
             val middle = mean(center) ?: return null
-            val means = Direction.entries.associateWith { mean(targets[it].orEmpty()) ?: return null }
+            if (Direction.UP !in targets || Direction.DOWN !in targets) return null
+            val means = targets.mapValues { mean(it.value) ?: return null }
             val separated = means.values.all { hypot(it.x - middle.x, it.y - middle.y) >= minSeparation }
             return if (separated) DirectionalCalibration(middle, means) else null
         }

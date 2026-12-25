@@ -33,10 +33,13 @@ class DirectionalSessionTest {
         millis: Long,
         quality: FaceQuality = FaceQuality.OK,
         yaw: Float = 0f,
+        pitch: Float = 0f,
+        look: GazeFeature? = gaze,
     ) {
         repeat((millis / 33).toInt()) {
             time += 33
-            session.onObservation(Observation(quality, gaze, HeadPose(yaw, 0f, 0f), 0.2f, 0.3f, time))
+            val pose = HeadPose(yaw, pitch, 0f)
+            session.onObservation(Observation(quality, gaze, look, pose, 0.2f, 0.3f, time))
         }
     }
 
@@ -45,11 +48,19 @@ class DirectionalSessionTest {
         controller.onCameraEvent(camera.session, TrackingEvent.CameraAvailable)
     }
 
-    private fun calibrate(size: Float = 0.1f) {
-        session.beginCalibration()
+    /** Runs a calibration. [signals] supplies iris and blendshape values for each target. */
+    private fun calibrate(
+        mode: ControlMode = ControlMode.EYES,
+        signals: (Direction?) -> Pair<GazeFeature, GazeFeature> = { at(it) to at(it) },
+        head: (Direction?) -> Pair<Float, Float> = { 0f to 0f },
+    ) {
+        session.beginCalibration(mode)
         var guard = 0
         while (session.ui.value.collecting) {
-            feed(at(session.ui.value.target, size), 100)
+            val target = session.ui.value.target
+            val (iris, look) = signals(target)
+            val (yaw, pitch) = head(target)
+            feed(iris, 100, yaw = yaw, pitch = pitch, look = look)
             check(++guard < 1_000)
         }
     }
@@ -65,28 +76,80 @@ class DirectionalSessionTest {
     }
 
     @Test
-    fun calibrationReportsSeparationAndPausesBeforeControl() {
+    fun calibrationValidatesAndPausesBeforeControl() {
         start()
         calibrate()
         assertEquals(S.PAUSED_USER, state)
         val result = session.ui.value.result!!
-        assertTrue(result.report.all { it.usable })
-        assertEquals(0.1f, result.report.first().separation, 1e-4f)
+        assertEquals(listOf(Signal.IRIS, Signal.BLENDSHAPE), result.reports.map { it.signal })
+        assertTrue(result.reports.all { it.usable })
     }
 
     @Test
-    fun tooLittleEyeMovementFailsAndStaysCalibrating() {
+    fun noEyeMovementFailsAndStaysCalibrating() {
         start()
-        calibrate(size = 0.01f)
+        calibrate(signals = { center to center })
         assertEquals(S.CALIBRATING, state)
         assertFalse(session.hasCalibration)
-        assertTrue(session.ui.value.result!!.report.none { it.usable })
+        assertTrue(session.ui.value.result!!.reports.none { it.usable })
+    }
+
+    @Test
+    fun movementThatDoesNotRepeatFails() {
+        val collector = CalibrationCollector(ControlMode.EYES)
+        var t = 0L
+        while (!collector.done) {
+            // The second round moves the opposite way to the first.
+            val flip = if (collector.step < 5) 1f else -1f
+            val v = at(collector.target).let { GazeFeature(it.x * flip, it.y * flip) }
+            t += 33
+            collector.add(Observation(FaceQuality.OK, v, v, HeadPose(0f, 0f, 0f), 0.2f, 0.3f, t))
+        }
+        assertEquals(null, collector.result().calibration)
+    }
+
+    @Test
+    fun theSignalThatWorksIsChosen() {
+        start()
+        calibrate(signals = { center to at(it) })
+        assertEquals(Signal.BLENDSHAPE, session.ui.value.result!!.signal)
+        assertEquals(S.PAUSED_USER, state)
+    }
+
+    @Test
+    fun leftAndRightMayBeMissing() {
+        start()
+        calibrate(signals = { d ->
+            val v = if (d == Direction.LEFT || d == Direction.RIGHT) center else at(d)
+            v to v
+        })
+        assertEquals(S.PAUSED_USER, state)
+    }
+
+    @Test
+    fun headModeTurnsPagesAndAllowsHeadMovement() {
+        fun head(d: Direction?) = when (d) {
+            Direction.UP -> 0f to 10f
+            Direction.DOWN -> 0f to -10f
+            Direction.LEFT -> 10f to 0f
+            Direction.RIGHT -> -10f to 0f
+            null -> 0f to 0f
+        }
+        start()
+        calibrate(ControlMode.HEAD, signals = { center to center }, head = ::head)
+        assertEquals(Signal.HEAD, session.ui.value.result!!.signal)
+        feed(center, 600)
+        controller.submit(TrackingEvent.UserResume(true))
+        feed(center, 300)
+        feed(center, 2_000, pitch = -13f)
+        assertEquals(S.TRACKING, state)
+        assertEquals(1, session.ui.value.page)
     }
 
     @Test
     fun noFaceTimesOut() {
         start()
-        session.beginCalibration()
+        session.beginCalibration(ControlMode.EYES)
         feed(null, 13_000, FaceQuality.NO_FACE)
         assertTrue(session.ui.value.timedOut)
         assertEquals(S.CALIBRATING, state)

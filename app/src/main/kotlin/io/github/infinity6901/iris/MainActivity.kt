@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.infinity6901.iris.core.ActionTarget
+import io.github.infinity6901.iris.core.ControlMode
 import io.github.infinity6901.iris.core.TrackingEvent
 import io.github.infinity6901.iris.core.TrackingSnapshot
 import io.github.infinity6901.iris.core.TrackingState
@@ -80,8 +81,12 @@ class MainActivity : ComponentActivity() {
                         Controls(snapshot, app)
                         if (snapshot.state == TrackingState.CALIBRATING) {
                             if (directional.timedOut) Text(stringResource(R.string.calibration_timeout))
-                            Button(onClick = app.directional::beginCalibration) {
-                                Text(stringResource(R.string.begin_calibration))
+                            Text(stringResource(R.string.calibration_how))
+                            Button(onClick = { app.directional.beginCalibration(ControlMode.EYES) }) {
+                                Text(stringResource(R.string.calibrate_eyes))
+                            }
+                            Button(onClick = { app.directional.beginCalibration(ControlMode.HEAD) }) {
+                                Text(stringResource(R.string.calibrate_head))
                             }
                         }
                         if (app.directional.hasCalibration && snapshot.state in READING_STATES) {

@@ -13,6 +13,7 @@ import com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarkerResult
 import io.github.infinity6901.iris.core.FaceFeatures
 import io.github.infinity6901.iris.core.FaceQuality
 import io.github.infinity6901.iris.core.FeatureExtractor
+import io.github.infinity6901.iris.core.GazeFeature
 import io.github.infinity6901.iris.core.HeadPose
 import io.github.infinity6901.iris.core.Point
 import io.github.infinity6901.iris.core.RollingStats
@@ -22,6 +23,7 @@ data class FaceSample(
     val quality: FaceQuality,
     val landmarks: List<Point>,
     val features: FaceFeatures?,
+    val look: GazeFeature?,
     val pose: HeadPose?,
     val aspectRatio: Float,
     val perSecond: Float,
@@ -41,6 +43,7 @@ class FaceTracker(context: Context, private val onSample: (FaceSample) -> Unit) 
             .setRunningMode(RunningMode.LIVE_STREAM)
             .setNumFaces(1)
             .setOutputFacialTransformationMatrixes(true)
+            .setOutputFaceBlendshapes(true)
             .setResultListener { result, image -> report(result, image.width, image.height) }
             .setErrorListener { }
             .build(),
@@ -64,11 +67,15 @@ class FaceTracker(context: Context, private val onSample: (FaceSample) -> Unit) 
         val pose = result.facialTransformationMatrixes()
             .map { matrices -> matrices.firstOrNull()?.let(HeadPose::fromMatrix) }
             .orElse(null)
+        val scores = result.faceBlendshapes()
+            .map { faces -> faces.firstOrNull()?.associate { it.categoryName() to it.score() } }
+            .orElse(null)
         onSample(
             FaceSample(
                 quality = FeatureExtractor.quality(features, pose),
                 landmarks = points,
                 features = features,
+                look = scores?.let(::lookDirection),
                 pose = pose,
                 aspectRatio = width.toFloat() / height,
                 perSecond = stats.perSecond,
@@ -76,6 +83,16 @@ class FaceTracker(context: Context, private val onSample: (FaceSample) -> Unit) 
                 p95LatencyMs = stats.latency(95),
             ),
         )
+    }
+
+    /** Combines the model's eye-look scores into one horizontal and one vertical value. */
+    private fun lookDirection(scores: Map<String, Float>): GazeFeature? {
+        fun s(name: String) = scores[name]
+        val x = (s("eyeLookOutLeft") ?: return null) - (s("eyeLookInLeft") ?: return null) +
+            (s("eyeLookInRight") ?: return null) - (s("eyeLookOutRight") ?: return null)
+        val y = (s("eyeLookDownLeft") ?: return null) + (s("eyeLookDownRight") ?: return null) -
+            (s("eyeLookUpLeft") ?: return null) - (s("eyeLookUpRight") ?: return null)
+        return GazeFeature(x / 2, y / 2)
     }
 
     fun close() = landmarker.close()

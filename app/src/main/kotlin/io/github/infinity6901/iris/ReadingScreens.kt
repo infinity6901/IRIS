@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +25,7 @@ import io.github.infinity6901.iris.core.CalibrationResult
 import io.github.infinity6901.iris.core.Direction
 import io.github.infinity6901.iris.core.DirectionalUi
 import io.github.infinity6901.iris.core.TrackingState
+import kotlin.math.roundToInt
 
 /** Full-screen targets. The dot sits at the centre or near one edge. */
 @Composable
@@ -42,7 +42,6 @@ fun CalibrationTargets(ui: DirectionalUi, onCancel: () -> Unit) {
             CircularProgressIndicator(progress = { ui.progress }, modifier = Modifier.fillMaxSize())
             Box(Modifier.size(20.dp).background(MaterialTheme.colorScheme.error, CircleShape))
         }
-        Text(stringResource(R.string.calibration_hint), Modifier.align(BiasAlignment(0f, 0.3f)))
         TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.BottomStart)) {
             Text(stringResource(R.string.cancel))
         }
@@ -52,23 +51,27 @@ fun CalibrationTargets(ui: DirectionalUi, onCancel: () -> Unit) {
 @Composable
 fun CalibrationReport(result: CalibrationResult) {
     Text(
-        stringResource(if (result.calibration != null) R.string.calibration_ok else R.string.calibration_weak),
+        result.signal?.let { stringResource(R.string.calibration_ok, it.name) }
+            ?: stringResource(R.string.calibration_weak),
         style = MaterialTheme.typography.titleMedium,
     )
-    result.report.forEach {
-        Text(
-            stringResource(
-                R.string.report_line,
-                it.direction.name,
-                it.separation,
-                it.noise,
-                it.openness,
-                stringResource(if (it.usable) R.string.usable else R.string.too_weak),
-            ),
-        )
+    result.reports.forEach { report ->
+        Text(stringResource(R.string.report_signal, report.signal.name, percent(report.centerAccuracy)))
+        report.directions.forEach {
+            Text(
+                stringResource(
+                    R.string.report_line,
+                    it.direction.name,
+                    percent(it.accuracy),
+                    it.moveX,
+                    it.moveY,
+                ),
+            )
+        }
     }
-    Text(stringResource(R.string.report_center, result.centerOpenness))
 }
+
+private fun percent(share: Float) = (share * 100).roundToInt()
 
 /**
  * Full-screen page turning by gaze. The arrows sit at the screen edges, where calibration put

@@ -27,8 +27,8 @@ class CalibrationScreenTest {
     @Test
     fun startCalibrateCancelAndStop() {
         compose.onNodeWithText("Start camera").performClick()
-        awaitText("Begin calibration")
-        compose.onNodeWithText("Begin calibration").performScrollTo().performClick()
+        awaitText("Calibrate with eyes")
+        compose.onNodeWithText("Calibrate with eyes").performScrollTo().performClick()
         awaitText("Cancel")
         compose.onNodeWithText("Cancel").performClick()
         awaitText("Tracking state: RESUME_REQUIRED")

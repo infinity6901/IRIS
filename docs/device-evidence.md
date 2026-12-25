@@ -19,3 +19,7 @@ MediaPipe `tasks-vision` 0.10.35 failed to load on the API 26 x86_64 emulator: `
 - Landmarks drew a face. Closed eyes (openness 0.10) and large head turns or tilts were reported as such.
 - With the head turned 57 degrees the eye values were meaningless and were rejected.
 - Not yet measured: how far the eye values move when only the eyes move.
+
+## 2026-12-25: first eye calibration on OnePlus Nord 3 (user screenshot)
+
+Movement from centre in eye widths: up 0.028, down 0.013, left 0.006, right 0.027. Within-step noise 0.001. It failed a fixed 0.02 minimum, which was a guess. A hint text below the centre target may also have pulled the eyes. Replaced by two-round validation, with blendshape and head signals added.

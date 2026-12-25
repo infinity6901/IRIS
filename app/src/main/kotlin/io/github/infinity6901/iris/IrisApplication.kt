@@ -39,6 +39,7 @@ class IrisApplication : Application() {
                 Observation(
                     quality = it.quality,
                     gaze = it.features?.gaze,
+                    look = it.look,
                     pose = it.pose,
                     eyeDistance = it.features?.eyeDistance ?: 0f,
                     openness = it.features?.openness ?: 0f,

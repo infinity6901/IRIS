@@ -9,6 +9,7 @@ import io.github.infinity6901.iris.core.TrackingState as State
 data class DirectionalUi(
     /** True while targets are on screen. [target] null then means the centre. */
     val collecting: Boolean = false,
+    val mode: ControlMode = ControlMode.EYES,
     val target: Direction? = null,
     val progress: Float = 0f,
     val result: CalibrationResult? = null,
@@ -32,6 +33,7 @@ class DirectionalSession(
     private var collector: CalibrationCollector? = null
     private var calibration: DirectionalCalibration? = null
     private var envelope: Envelope? = null
+    private var signal = Signal.IRIS
 
     private var epoch = -1L
     private var goodCount = 0
@@ -44,11 +46,11 @@ class DirectionalSession(
 
     val hasCalibration: Boolean get() = calibration != null
 
-    fun beginCalibration() {
+    fun beginCalibration(mode: ControlMode) {
         if (controller.snapshot.value.state != State.CALIBRATING) return
-        collector = CalibrationCollector()
+        collector = CalibrationCollector(mode)
         mutableUi.value = mutableUi.value.copy(
-            collecting = true, target = null, progress = 0f, result = null, timedOut = false,
+            collecting = true, mode = mode, target = null, progress = 0f, result = null, timedOut = false,
         )
     }
 
@@ -87,6 +89,7 @@ class DirectionalSession(
                 mutableUi.value = mutableUi.value.copy(collecting = false, result = result)
                 if (result.calibration != null) {
                     calibration = result.calibration
+                    signal = checkNotNull(result.signal)
                     envelope = result.envelope
                     controller.submit(Event.CalibrationSucceeded)
                 }
@@ -124,12 +127,12 @@ class DirectionalSession(
     private fun steer(fitted: DirectionalCalibration, o: Observation) {
         val snapshot = controller.snapshot.value
         if (snapshot.epoch != epoch) return
-        val gaze = o.gaze
+        val gaze = signal.read(o)
         if (gaze == null || o.quality != FaceQuality.OK || envelope?.contains(o) != true) {
             mutableUi.value = mutableUi.value.copy(direction = null, progress = 0f)
             return
         }
-        active = fitted.classify(smooth(gaze, o.timeMs), active, enter = 0.7f, exit = 0.5f)
+        active = fitted.classify(smooth(gaze, o.timeMs), active, enter = CalibrationCollector.ENTER, exit = 0.5f)
         mutableUi.value = mutableUi.value.copy(direction = active)
         when (snapshot.state) {
             State.TRACKING -> pageDwell.onSample(active, o.timeMs)?.let(::turnPage)
