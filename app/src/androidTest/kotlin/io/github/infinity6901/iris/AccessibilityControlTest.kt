@@ -163,7 +163,7 @@ class AccessibilityControlTest {
         val later = list.scrollY
         val moved = later - before
         assertTrue(reachedEnd)
-        assertTrue("moved $moved of $height", moved in (height * 0.25).toInt()..(height * 0.40).toInt())
+        assertTrue("moved $moved of $height, ${justAfter - before} just after", moved in (height * 0.25).toInt()..(height * 0.40).toInt())
         assertTrue("coasted from $justAfter to $later", later - justAfter <= height / 100)
     }
 

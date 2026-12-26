@@ -145,7 +145,12 @@ class IrisAccessibilityService : AccessibilityService() {
             } else {
                 // Always lift, even when stopping, or the finger would stay down.
                 val end = parts[done - 1]
-                val rest = Path().apply { moveTo(end.toX, end.toY) }
+                // A one-pixel sideways creep keeps touch events coming, so apps see the finger
+                // as stopped vertically before it lifts.
+                val rest = Path().apply {
+                    moveTo(end.toX, end.toY)
+                    lineTo(end.toX + 1, end.toY)
+                }
                 val lift = previous.continueStroke(rest, 0, REST_MS, false)
                 if (!send(lift) { onDone(done == parts.size) }) onDone(false)
             }
@@ -156,7 +161,7 @@ class IrisAccessibilityService : AccessibilityService() {
     }
 
     private companion object {
-        const val REST_MS = 150L
+        const val REST_MS = 200L
         const val SWIPE_MS = 300L
     }
 }
