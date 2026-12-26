@@ -33,15 +33,18 @@ class AccessibilityControlTest {
     private val app = ApplicationProvider.getApplicationContext<IrisApplication>()
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
-    // By default the test harness switches other accessibility services off.
-    private val automation =
-        instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
     private lateinit var activity: ActivityScenario<MainActivity>
 
     private val state get() = app.controller.snapshot.value.state
 
-    private fun shell(command: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes() }
+    // By default the test harness switches other accessibility services off. Anything that asks
+    // for UiAutomation without this flag, such as the permission rule, restores that default,
+    // so ask with the flag every time.
+    private fun shell(command: String): String {
+        val automation =
+            instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .use { String(it.readBytes()) }
     }
 
     private fun await(what: String, condition: () -> Boolean) {
@@ -58,7 +61,13 @@ class AccessibilityControlTest {
         val name = "${app.packageName}/${IrisAccessibilityService::class.java.name}"
         shell("settings put secure enabled_accessibility_services $name")
         shell("settings put secure accessibility_enabled 1")
-        await("service connected") { app.controller.snapshot.value.accessibilityConnected }
+        val deadline = SystemClock.elapsedRealtime() + 30_000
+        while (!app.controller.snapshot.value.accessibilityConnected) {
+            check(SystemClock.elapsedRealtime() < deadline) {
+                "Service did not connect. " + shell("dumpsys accessibility").take(3_000)
+            }
+            SystemClock.sleep(50)
+        }
     }
 
     private fun disableService() {
