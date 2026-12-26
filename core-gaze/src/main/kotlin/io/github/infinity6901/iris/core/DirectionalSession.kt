@@ -20,6 +20,7 @@ data class DirectionalUi(
     val dwell: Float = 0f,
     val page: Int = 0,
     val pageTurns: Int = 0,
+    val autoScrolling: Boolean = false,
 )
 
 /**
@@ -29,8 +30,8 @@ data class DirectionalUi(
 class DirectionalSession(
     private val controller: TrackingSessionController,
     private val pageCount: Int,
-    /** Receives looks meant for another app, with the epoch and time of the gaze behind them. */
-    private val onSystemAction: (Direction, Long, Long) -> Unit = { _, _, _ -> },
+    /** Receives requests for another app, with the epoch and time of the gaze behind them. */
+    private val onSystemAction: (SystemAction, Long, Long) -> Unit = { _, _, _ -> },
 ) {
     private val mutableUi = MutableStateFlow(DirectionalUi())
     val ui: StateFlow<DirectionalUi> = mutableUi.asStateFlow()
@@ -52,9 +53,30 @@ class DirectionalSession(
 
     val hasCalibration: Boolean get() = calibration != null
 
-    /** Sets how long a look must be held before it acts. */
-    fun setDwell(millis: Long) {
-        pageDwell = DwellDetector(dwellMs = millis, cooldownMs = 1_200)
+    private var scrollMode = ScrollMode.STEP
+    private var autoSince = 0L
+    private var stopLookSince: Long? = null
+    private var lostSince: Long? = null
+
+    /** When the last face result arrived. Scrolling must not continue without new ones. */
+    var lastObservationMs = 0L
+        private set
+
+    /** Sets how long a look must be held, and what holding it does in other apps. */
+    fun configure(dwellMs: Long, mode: ScrollMode) {
+        scrollMode = mode
+        pageDwell = DwellDetector(
+            dwellMs = dwellMs,
+            cooldownMs = 1_200,
+            repeatMs = if (mode == ScrollMode.HOLD) REPEAT_MS else null,
+        )
+    }
+
+    fun stopAutoScroll() {
+        if (!mutableUi.value.autoScrolling) return
+        mutableUi.value = mutableUi.value.copy(autoScrolling = false)
+        // The look that stopped it must not also act.
+        pageDwell.reset()
     }
 
     /** Pauses as soon as the next session reaches tracking, so it never starts in control. */
@@ -77,6 +99,7 @@ class DirectionalSession(
     }
 
     fun onObservation(o: Observation) {
+        lastObservationMs = o.timeMs
         val before = controller.snapshot.value
         if (before.epoch != epoch) {
             epoch = before.epoch
@@ -153,17 +176,17 @@ class DirectionalSession(
         val gaze = signal.read(o)
         if (gaze == null || o.quality != FaceQuality.OK || envelope?.contains(o) != true) {
             mutableUi.value = mutableUi.value.copy(direction = null, dwell = 0f)
+            val since = lostSince ?: o.timeMs.also { lostSince = it }
+            if (o.timeMs - since >= AUTO_LOSS_MS) stopAutoScroll()
             return
         }
+        lostSince = null
         active = fitted.classify(smooth(gaze, o.timeMs), active)
         mutableUi.value = mutableUi.value.copy(direction = active)
         when (snapshot.state) {
-            State.TRACKING -> pageDwell.onSample(active, o.timeMs)?.let {
-                if (snapshot.target == ActionTarget.SYSTEM) {
-                    onSystemAction(it, epoch, o.timeMs)
-                } else {
-                    turnPage(it)
-                }
+            State.TRACKING -> when {
+                mutableUi.value.autoScrolling -> watchForStop(o.timeMs)
+                else -> pageDwell.onSample(active, o.timeMs)?.let { act(it, snapshot.target, o.timeMs) }
             }
             // Looking up for two seconds is the only gaze action that resumes.
             State.PAUSED_USER, State.PAUSED_CONFIDENCE ->
@@ -174,6 +197,33 @@ class DirectionalSession(
         }
         val detector = if (snapshot.state == State.TRACKING) pageDwell else resumeDwell
         mutableUi.value = mutableUi.value.copy(dwell = detector.progress(o.timeMs))
+    }
+
+    private fun act(direction: Direction, target: ActionTarget, timeMs: Long) {
+        when {
+            target != ActionTarget.SYSTEM -> turnPage(direction)
+            scrollMode == ScrollMode.AUTO && direction == Direction.DOWN -> {
+                autoSince = timeMs
+                stopLookSince = null
+                mutableUi.value = mutableUi.value.copy(autoScrolling = true)
+                onSystemAction(SystemAction.StartAuto, epoch, timeMs)
+            }
+            else -> onSystemAction(SystemAction.Step(direction), epoch, timeMs)
+        }
+    }
+
+    /** Stopping is quicker than starting and needs no return to the middle first. */
+    private fun watchForStop(timeMs: Long) {
+        if (timeMs - autoSince >= AUTO_LIMIT_MS) {
+            stopAutoScroll()
+            return
+        }
+        if (active != Direction.UP) {
+            stopLookSince = null
+            return
+        }
+        val since = stopLookSince ?: timeMs.also { stopLookSince = it }
+        if (timeMs - since >= AUTO_STOP_MS) stopAutoScroll()
     }
 
     private fun turnPage(direction: Direction) {
@@ -211,12 +261,18 @@ class DirectionalSession(
         active = null
         pageDwell.reset()
         resumeDwell.reset()
-        mutableUi.value = mutableUi.value.copy(direction = null, dwell = 0f)
+        lostSince = null
+        stopLookSince = null
+        mutableUi.value = mutableUi.value.copy(direction = null, dwell = 0f, autoScrolling = false)
     }
 
     private companion object {
         const val STABLE_SAMPLES = 10
         const val LOSS_MS = 600L
         const val SMOOTHING_MS = 120f
+        const val REPEAT_MS = 900L
+        const val AUTO_STOP_MS = 400L
+        const val AUTO_LOSS_MS = 400L
+        const val AUTO_LIMIT_MS = 5 * 60_000L
     }
 }

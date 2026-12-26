@@ -56,4 +56,15 @@
     <string name="overlay_paused">Paused. Look up to resume %1$s</string>
     <string name="overlay_starting">Looking for your face</string>
     <string name="overlay_open_iris">Stopped camera. Open IRIS</string>
+    <string name="mode_step">One step per look</string>
+    <string name="mode_hold">Keep scrolling while looking</string>
+    <string name="mode_auto">Auto-scroll: look down to start, up to stop</string>
+    <string name="step_size">Step size</string>
+    <string name="auto_speed">Auto-scroll speed</string>
+    <string name="small">Small</string>
+    <string name="medium">Medium</string>
+    <string name="large">Large</string>
+    <string name="slow">Slow</string>
+    <string name="fast">Fast</string>
+    <string name="overlay_scrolling">Scrolling. Look up to stop</string>
 </resources>

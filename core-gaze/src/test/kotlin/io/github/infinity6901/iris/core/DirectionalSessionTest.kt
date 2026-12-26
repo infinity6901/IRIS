@@ -15,8 +15,8 @@ class DirectionalSessionTest {
         override fun stop(session: Long) = Unit
     }
     private val controller = TrackingSessionController(camera)
-    private val actions = mutableListOf<Direction>()
-    private val session = DirectionalSession(controller, pageCount = 3) { d, _, _ -> actions += d }
+    private val actions = mutableListOf<SystemAction>()
+    private val session = DirectionalSession(controller, pageCount = 3) { a, _, _ -> actions += a }
     private var time = 0L
     private val state get() = controller.snapshot.value.state
 
@@ -213,10 +213,71 @@ class DirectionalSessionTest {
         assertEquals(S.TRACKING, state)
         feed(center, 600)
         feed(at(Direction.DOWN), 1_500)
-        assertEquals(listOf(Direction.DOWN), actions)
+        assertEquals(listOf(SystemAction.Step(Direction.DOWN)), actions)
         assertEquals(0, session.ui.value.page)
         controller.submit(TrackingEvent.AccessibilityDisconnected)
         assertEquals(S.STOPPING, state)
+    }
+
+    private fun controlOtherApp(mode: ScrollMode) {
+        start()
+        calibrate()
+        controller.submit(TrackingEvent.UserStop)
+        controller.onCameraClosed(camera.session)
+        controller.submit(TrackingEvent.AccessibilityConnected)
+        session.configure(1_000, mode)
+        controller.submit(TrackingEvent.UserStart(ActionTarget.SYSTEM, true, true))
+        controller.onCameraEvent(camera.session, TrackingEvent.CameraAvailable)
+        feed(center, 900)
+        assertEquals(S.TRACKING, state)
+    }
+
+    @Test
+    fun holdRepeatsUntilTheGazeReturns() {
+        controlOtherApp(ScrollMode.HOLD)
+        feed(at(Direction.DOWN), 4_000)
+        assertTrue(actions.size in 3..4)
+        val count = actions.size
+        feed(center, 2_000)
+        assertEquals(count, actions.size)
+    }
+
+    @Test
+    fun autoScrollStartsOnLookDownAndStopsOnLookUp() {
+        controlOtherApp(ScrollMode.AUTO)
+        feed(at(Direction.DOWN), 3_000)
+        assertEquals(listOf<SystemAction>(SystemAction.StartAuto), actions)
+        assertTrue(session.ui.value.autoScrolling)
+        feed(center, 2_000)
+        assertTrue(session.ui.value.autoScrolling)
+        feed(at(Direction.UP), 900)
+        assertFalse(session.ui.value.autoScrolling)
+        feed(at(Direction.UP), 3_000)
+        assertEquals(1, actions.size)
+    }
+
+    @Test
+    fun autoScrollStopsWhenTheFaceIsLostOrAfterTheLimit() {
+        controlOtherApp(ScrollMode.AUTO)
+        feed(at(Direction.DOWN), 2_000)
+        feed(null, 500, FaceQuality.NO_FACE)
+        assertFalse(session.ui.value.autoScrolling)
+        feed(center, 600)
+        feed(at(Direction.DOWN), 2_000)
+        assertTrue(session.ui.value.autoScrolling)
+        feed(center, 5 * 60_000L)
+        assertFalse(session.ui.value.autoScrolling)
+    }
+
+    @Test
+    fun dragsAreSplitIntoShortSegments() {
+        val drag = Scrolling.step(forward = true, fraction = 0.4f, width = 1000, height = 2000)
+        assertEquals(Swipe(500f, 1400f, 500f, 600f), drag)
+        val parts = Scrolling.segments(drag, 500)
+        assertEquals(2, parts.size)
+        assertEquals(parts[0].toY, parts[1].fromY, 0f)
+        assertEquals(drag.toY, parts.last().toY, 0f)
+        assertEquals(30, Scrolling.segments(drag, 9_000).size)
     }
 
     @Test

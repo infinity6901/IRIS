@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,11 +15,13 @@ import androidx.test.rule.GrantPermissionRule
 import io.github.infinity6901.iris.core.ActionTarget
 import io.github.infinity6901.iris.core.Direction
 import io.github.infinity6901.iris.core.Profile
+import io.github.infinity6901.iris.core.Scrolling
 import io.github.infinity6901.iris.core.Swipe
 import io.github.infinity6901.iris.core.TrackingEvent
 import io.github.infinity6901.iris.core.TrackingState
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -109,6 +114,70 @@ class AccessibilityControlTest {
         val frames = app.frames.value
         SystemClock.sleep(1_000)
         assertEquals(frames, app.frames.value)
+    }
+
+    /** Replaces the screen with a long blank list and returns it, scrolled partway down. */
+    private fun showLongList(): ScrollView {
+        lateinit var list: ScrollView
+        activity.onActivity {
+            list = ScrollView(it)
+            list.addView(View(it), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40_000))
+            it.setContentView(list)
+        }
+        instrumentation.waitForIdleSync()
+        instrumentation.runOnMainSync { list.scrollTo(0, 10_000) }
+        SystemClock.sleep(1_000)
+        return list
+    }
+
+    private fun drag(durationMs: Long, fraction: Float, keepGoing: () -> Boolean): Pair<Boolean, Int> {
+        val done = CountDownLatch(1)
+        var reachedEnd = false
+        var height = 0
+        instrumentation.runOnMainSync {
+            val service = checkNotNull(app.accessibility)
+            val size = service.screenSize()
+            height = size.second
+            val swipe = Scrolling.step(forward = true, fraction, size.first, size.second)
+            assertTrue(
+                service.drag(swipe, durationMs, keepGoing) {
+                    reachedEnd = it
+                    done.countDown()
+                },
+            )
+        }
+        assertTrue(done.await(20, TimeUnit.SECONDS))
+        return reachedEnd to height
+    }
+
+    @Test
+    fun controlledStepScrollsItsDistanceWithoutCoasting() {
+        enableService()
+        val list = showLongList()
+        val before = list.scrollY
+        val (reachedEnd, height) = drag(500, 0.35f) { true }
+        SystemClock.sleep(100)
+        val justAfter = list.scrollY
+        SystemClock.sleep(1_500)
+        val later = list.scrollY
+        val moved = later - before
+        assertTrue(reachedEnd)
+        assertTrue("moved $moved of $height", moved in (height * 0.25).toInt()..(height * 0.40).toInt())
+        assertTrue("coasted from $justAfter to $later", later - justAfter <= height / 100)
+    }
+
+    @Test
+    fun longDragStopsSoonAfterBeingTold() {
+        enableService()
+        val list = showLongList()
+        val before = list.scrollY
+        val started = SystemClock.elapsedRealtime()
+        val (reachedEnd, height) = drag(9_000, 0.45f) { SystemClock.elapsedRealtime() - started < 1_500 }
+        val took = SystemClock.elapsedRealtime() - started
+        SystemClock.sleep(1_000)
+        assertFalse(reachedEnd)
+        assertTrue("took $took ms", took < 5_000)
+        assertTrue("moved ${list.scrollY - before}", list.scrollY - before < height * 0.25)
     }
 
     @Test

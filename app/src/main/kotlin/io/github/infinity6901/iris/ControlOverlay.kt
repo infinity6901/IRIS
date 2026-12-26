@@ -55,7 +55,11 @@ class ControlOverlay(private val context: Context, private val onStop: () -> Uni
             else -> ""
         }
         label.text = when (snapshot.state) {
-            TrackingState.TRACKING -> context.getString(R.string.overlay_active, arrow)
+            TrackingState.TRACKING -> if (ui.autoScrolling) {
+                context.getString(R.string.overlay_scrolling)
+            } else {
+                context.getString(R.string.overlay_active, arrow)
+            }
             TrackingState.PAUSED_USER, TrackingState.PAUSED_CONFIDENCE ->
                 context.getString(R.string.overlay_paused, arrow)
             TrackingState.STARTING -> context.getString(R.string.overlay_starting)

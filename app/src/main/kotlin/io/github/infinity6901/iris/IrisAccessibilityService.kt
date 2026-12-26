@@ -8,6 +8,7 @@ import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Surface
 import android.view.accessibility.AccessibilityEvent
+import io.github.infinity6901.iris.core.Scrolling
 import io.github.infinity6901.iris.core.Swipe
 import io.github.infinity6901.iris.core.TrackingEvent
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +76,7 @@ class IrisAccessibilityService : AccessibilityService() {
     private fun disconnect() {
         if (app.accessibility !== this) return
         app.accessibility = null
+        app.gestureAbandoned()
         app.controller.submit(TrackingEvent.AccessibilityDisconnected)
         displays.unregisterDisplayListener(displayListener)
         scope?.cancel()
@@ -106,7 +108,55 @@ class IrisAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, callback, null)
     }
 
+    /**
+     * Drags the finger slowly, then rests before lifting so the page does not coast. The drag
+     * is sent in short parts and [keepGoing] is checked between them. [onDone] reports whether
+     * the far end was reached.
+     */
+    fun drag(
+        swipe: Swipe,
+        durationMs: Long,
+        keepGoing: () -> Boolean,
+        onDone: (reachedEnd: Boolean) -> Unit,
+    ): Boolean {
+        val parts = Scrolling.segments(swipe, durationMs)
+        val partMs = (durationMs / parts.size).coerceAtLeast(1)
+
+        fun path(part: Swipe) = Path().apply {
+            moveTo(part.fromX, part.fromY)
+            lineTo(part.toX, part.toY)
+        }
+
+        fun send(
+            stroke: GestureDescription.StrokeDescription,
+            then: (GestureDescription.StrokeDescription) -> Unit,
+        ): Boolean {
+            val callback = object : GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) = then(stroke)
+                override fun onCancelled(gestureDescription: GestureDescription?) = onDone(false)
+            }
+            return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), callback, null)
+        }
+
+        fun advance(done: Int, previous: GestureDescription.StrokeDescription) {
+            if (done < parts.size && keepGoing()) {
+                val next = previous.continueStroke(path(parts[done]), 0, partMs, true)
+                if (!send(next) { advance(done + 1, it) }) onDone(false)
+            } else {
+                // Always lift, even when stopping, or the finger would stay down.
+                val end = parts[done - 1]
+                val rest = Path().apply { moveTo(end.toX, end.toY) }
+                val lift = previous.continueStroke(rest, 0, REST_MS, false)
+                if (!send(lift) { onDone(done == parts.size) }) onDone(false)
+            }
+        }
+
+        val first = GestureDescription.StrokeDescription(path(parts.first()), 0, partMs, true)
+        return send(first) { advance(1, it) }
+    }
+
     private companion object {
+        const val REST_MS = 150L
         const val SWIPE_MS = 300L
     }
 }
