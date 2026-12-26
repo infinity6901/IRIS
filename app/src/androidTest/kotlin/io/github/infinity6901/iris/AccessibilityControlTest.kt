@@ -5,7 +5,6 @@ import android.app.UiAutomation
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
-import android.view.ViewGroup
 import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -121,12 +120,14 @@ class AccessibilityControlTest {
         lateinit var list: ScrollView
         activity.onActivity {
             list = ScrollView(it)
-            list.addView(View(it), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40_000))
+            // A ScrollView ignores the child's layout height, so set a minimum height instead.
+            list.addView(View(it).apply { minimumHeight = 40_000 })
             it.setContentView(list)
         }
         instrumentation.waitForIdleSync()
         instrumentation.runOnMainSync { list.scrollTo(0, 10_000) }
         SystemClock.sleep(1_000)
+        assertEquals(10_000, list.scrollY)
         return list
     }
 
@@ -177,7 +178,8 @@ class AccessibilityControlTest {
         SystemClock.sleep(1_000)
         assertFalse(reachedEnd)
         assertTrue("took $took ms", took < 5_000)
-        assertTrue("moved ${list.scrollY - before}", list.scrollY - before < height * 0.25)
+        val moved = list.scrollY - before
+        assertTrue("moved $moved", moved > 0 && moved < height * 0.25)
     }
 
     @Test
